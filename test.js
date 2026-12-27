@@ -1,5 +1,7 @@
 process.env.TZ = 'Europe/Amsterdam';
 const { test } = require('node:test'), eq = require('node:assert').deepEqual, assert = require('node:assert');
+const { isNewer } = require('./updater.js'), TOOL = require('./tool.js'), TEXT = require('./text.js');
+const fs = require('node:fs'), { execFileSync } = require('node:child_process');
 const T = require('./train.js'), { example } = require('./example.js');
 const at = (...a) => Date.UTC(a[0], a[1] - 1, ...a.slice(2));
 
@@ -75,11 +77,10 @@ test('unknown and empty files are refused', () => {
   assert.throws(() => T.readFile('a,b\n1,2'), /unknown/); assert.throws(() => T.readFile(''), /unknown/);
   assert.throws(() => T.readFile(HEVY.split('\n')[0]), /empty/);
 });
-test('weeks start on Monday, months take over for long periods', () => {
+test('weeks start on Monday and skip double recordings', () => {
   eq(T.monday(at(2026, 12, 27, 15)), at(2026, 12, 21)); eq(T.monday(at(2026, 12, 21)), at(2026, 12, 21));
-  const all = T.merge(hevyFile(), stravaFile()), w = T.buckets(all, at(2026, 3, 2), at(2026, 3, 15, 12));
-  eq(w.list.map(b => b.n), [3, 0]); eq(w.list[0].run, 30);
-  assert(T.buckets(all, at(2024, 1, 1), at(2026, 3, 15)).byMonth);
+  const r = stravaFile()[1], all = T.merge(hevyFile(), [...stravaFile(), { ...r, id: 's3', min: 20 }]), w = T.weeks(all, at(2026, 3, 4), at(2026, 3, 15, 12));
+  eq(w, [{ t: at(2026, 3, 2), strength: 100, run: 30, other: 0 }, { t: at(2026, 3, 9), strength: 0, run: 0, other: 0 }]);
 });
 test('estimated maximum', () => {
   eq(T.oneRep({ w: 60, r: 6 }), 72); eq(T.oneRep({ w: 100, r: 1 }), 100); eq(T.oneRep({ w: 60, r: 15 }), null);
@@ -88,4 +89,18 @@ test('estimated maximum', () => {
 test('the example merges cleanly', () => {
   const e = example(at(2026, 12, 27, 12)), all = T.merge(e.hevy, e.strava);
   eq(all.filter(s => s.kind === 'strength').length, e.hevy.length); assert(all.every(s => !s.double));
+});
+test('versions compare as numbers', () => {
+  assert(isNewer('1.10.0', '1.9.3') && !isNewer('1.0.0', '1.0.0') && !isNewer('0.9.9', '1.0.0'));
+});
+test('Dutch and English have the same texts, and every text on the page exists', () => {
+  eq(Object.keys(TEXT.nl).sort(), Object.keys(TEXT.en).sort());
+  for (const [, k] of fs.readFileSync(__dirname + '/index.html', 'utf8').matchAll(/data-t="(\w+)"/g)) assert(k in TEXT.nl, k);
+  for (const [, k] of fs.readFileSync(__dirname + '/app.js', 'utf8').matchAll(/(?<![\w.])t\.([a-z]\w+)/g)) assert(k in TEXT.nl, k);
+});
+test('the build is one file that may only reach its own updates', () => {
+  execFileSync(process.execPath, [__dirname + '/build.js']);
+  const html = fs.readFileSync(`${__dirname}/dist/${TOOL.file}`, 'utf8');
+  assert.match(html, /default-src 'none'.*connect-src https:\/\/raw\.githubusercontent\.com\/svgbml\/training-overview\/program\/;/);
+  assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href="(?!data:)|url\((?!data:)/);
 });

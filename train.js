@@ -172,13 +172,11 @@
 
   /* ---- sums ---- */
   const monday = t => { const d = Math.floor(t / DAY); return (d - (d + 3) % 7) * DAY; };
-  const monthOf = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
-  const nextMonth = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); };
-  function buckets(list, from, to) {
-    const byMonth = (to - from) / DAY > 7 * 60, at = byMonth ? monthOf : monday, out = [], ix = new Map();
-    for (let t = at(from); t <= to; t = byMonth ? nextMonth(t) : t + 7 * DAY) { const b = { t, strength: 0, run: 0, other: 0, n: 0 }; ix.set(t, b); out.push(b); }
-    for (const s of list) { const b = ix.get(at(s.start)); if (b) { b[s.kind] += s.min; b.n++; } }
-    return { byMonth, list: out };
+  function weeks(list, from, to) {
+    const out = [], ix = new Map();
+    for (let t = monday(from); t <= to; t += 7 * DAY) { const w = { t, strength: 0, run: 0, other: 0 }; ix.set(t, w); out.push(w); }
+    for (const s of list) { const w = ix.get(monday(s.start)); if (w && !s.double) w[s.kind] += s.min; }
+    return out;
   }
   const assisted = name => /assisted/i.test(name);
   const volume = s => s.ex.reduce((a, e) => assisted(e.name) ? a : a + e.sets.reduce((b, x) => b + (x.warm ? 0 : (x.w || 0) * (x.r || 0)), 0), 0);
@@ -197,6 +195,6 @@
     return [...by].map(([name, points]) => ({ name, points })).sort((a, b) => b.points.length - a.points.length || a.name.localeCompare(b.name));
   }
 
-  const api = { DAY, wall, parseCSV, parseWhen, fromHevyApi, fromStravaApi, readFile, merge, buckets, exercises, volume, oneRep, monday, setsFromText };
+  const api = { DAY, wall, parseCSV, parseWhen, fromHevyApi, fromStravaApi, readFile, merge, weeks, exercises, volume, oneRep, monday, setsFromText };
   if (typeof module !== 'undefined') module.exports = api; else root.Train = api;
 })(typeof self !== 'undefined' ? self : this);
