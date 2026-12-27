@@ -4,7 +4,7 @@
   "shots": [
     {
       "name": "overview",
-      "alt": "Trainingsoverzicht met verzonnen gegevens: totalen en een grafiek met de uren per week",
+      "alt": "Trainingsoverzicht met verzonnen gegevens: een kalender met elke training, de uren per week en de sets van één training",
       "dark": true
     }
   ]

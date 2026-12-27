@@ -2,8 +2,9 @@
 // The content security policy makes the browser refuse every connection except to this program's own updates.
 const fs = require('node:fs'), path = require('node:path'), TOOL = require('./tool.js');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), dist = path.join(__dirname, 'dist');
-const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/; form-action 'none'; base-uri 'none'">`;
+const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/; form-action 'none'; base-uri 'none'">`;
 const html = read('index.html').replace('<meta charset="utf-8">', m => `${m}\n${csp}`)
+  .replace(/<link rel="stylesheet" href="(.+?)">/, (_, f) => `<style>\n${read(f).replace(/url\((.+?)\)/g, (_, u) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, u), 'base64')})`)}</style>`)
   .replace(/<script src="(.+?)"><\/script>/g, (_, f) => `<script>\n${read(f)}</script>`);
 fs.mkdirSync(dist, { recursive: true });
 fs.writeFileSync(path.join(dist, TOOL.file), html);

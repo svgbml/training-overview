@@ -19,9 +19,10 @@ Tot die tijd zie je een voorbeeld met verzonnen gegevens.
 
 ## Wat het laat zien
 
-- Uren per week of per maand, verdeeld over kracht, hardlopen en overig
+- Een kalender met elke training als teken: vierkant voor kracht, rond voor hardlopen, een ruit voor de rest. Hoe groter, hoe langer. Klik erop voor de sets
+- Uren per week, onder dezelfde kalender
 - Geschat maximum per oefening en looptempo per keer
-- Alle activiteiten met sets, hartslag en calorieën
+- Alle activiteiten met sets, hartslag en calorieën, met een zoekveld
 - Filters op periode en soort, in het Nederlands of Engels
 
 ## Updates
@@ -40,7 +41,7 @@ Klik op *Bijwerken* om te vervangen. In Chrome en Edge kies je dan het programma
 
 ## Voor ontwikkelaars
 
-Er zijn geen dependencies. `train.js` leest en combineert de gegevens, `app.js` is de interface, `updater.js` doet de updates (naar [tool-starter](https://github.com/svgbml/tool-starter)), `text.js` bevat de teksten en `example.js` het verzonnen voorbeeld.
+Er zijn geen dependencies. `train.js` leest en combineert de gegevens, `app.js` en `style.css` zijn de interface, `updater.js` doet de updates (naar [tool-starter](https://github.com/svgbml/tool-starter)), `text.js` bevat de teksten en `example.js` het verzonnen voorbeeld.
 
 ```
 node --test       # tests
@@ -49,3 +50,5 @@ node check-update.js  # voert een update uit in een echte browser (heeft Playwri
 ```
 
 Nieuwe versie uitbrengen: verhoog `version` in `tool.js` en start bij *Actions* de workflow *Release*.
+
+Het lettertype is [Barlow](https://github.com/jpt/barlow), onder de [SIL Open Font License](fonts/LICENSE).
