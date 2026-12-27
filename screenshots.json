@@ -1,0 +1,11 @@
+{
+  "build": "node build.js",
+  "page": "dist/Trainingsoverzicht.html",
+  "shots": [
+    {
+      "name": "overview",
+      "alt": "Trainingsoverzicht met verzonnen gegevens: totalen en een grafiek met de uren per week",
+      "dark": true
+    }
+  ]
+}
