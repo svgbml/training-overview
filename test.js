@@ -1,0 +1,91 @@
+process.env.TZ = 'Europe/Amsterdam';
+const { test } = require('node:test'), eq = require('node:assert').deepEqual, assert = require('node:assert');
+const T = require('./train.js'), { example } = require('./example.js');
+const at = (...a) => Date.UTC(a[0], a[1] - 1, ...a.slice(2));
+
+const HEVY = `"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"Push, heavy","5 mrt 2026, 18:00","5 mrt 2026, 19:00","","Bench Press (Barbell)",,"say ""slow""",0,"warmup",20,10,,,
+"Push, heavy","5 mrt 2026, 18:00","5 mrt 2026, 19:00","","Bench Press (Barbell)",,"",1,"normal",60,6,,,
+"Pull","7 Mar 2026, 18:00","7 Mar 2026, 18:40","","Pull Up (Assisted)",,"",0,"normal",20,10,,,
+`;
+const STRAVA = `Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Relative Effort,Elapsed Time,Moving Time,Distance,Elevation Gain,Average Heart Rate,Calories
+1,"Mar 5, 2026, 5:00:20 PM","Push, heavy",Weight Training,"Logged with hevyapp.com
+
+Bench Press (Barbell)
+Set 1: 60 kg x 6",3600,0,,20,3600,3600,0,0,120,300
+2,"Mar 8, 2026, 12:30:00 AM",Night Run,Run,,1900,5.01,170,33,1900,1800,5010.5,12,155,380
+`;
+const hevyFile = () => T.readFile(HEVY).sessions, stravaFile = () => T.readFile(STRAVA).sessions;
+
+test('dates in every notation the exports use', () => {
+  eq(T.parseWhen('23 Dec 2026, 19:12'), at(2026, 12, 23, 19, 12));
+  eq(T.parseWhen('21 août 2024, 18:00'), at(2024, 8, 21, 18));
+  eq(T.parseWhen('Nov 14, 2026, 12:39:54 AM'), at(2026, 11, 14, 0, 39, 54));
+  eq(T.parseWhen('2026-11-07T13:40:26'), at(2026, 11, 7, 13, 40, 26));
+  assert(Number.isNaN(T.parseWhen('gisteren')));
+});
+test('Hevy file: sessions, quotes, warm-ups', () => {
+  const s = hevyFile();
+  eq(s.length, 2); eq(s[0].title, 'Push, heavy'); eq(s[0].min, 60); eq(s[0].start, at(2026, 3, 5, 18));
+  eq(s[0].ex[0].sets.map(x => x.warm), [true, false]);
+  eq(T.volume(s[0]), 360); // warm-up left out
+  eq(T.volume(s[1]), 0);   // assistance is not lifted weight
+});
+test('Hevy file in pounds and miles', () => {
+  const s = T.readFile(HEVY.replace('weight_kg', 'weight_lbs')).sessions[0];
+  assert(Math.abs(s.ex[0].sets[1].w - 27.2155) < 0.001);
+});
+test('Strava file: UTC to local time, metres and moving time', () => {
+  const run = stravaFile()[1];
+  eq(run.start, at(2026, 3, 8, 1, 30)); eq(run.km, 5.0105); eq(run.min, 30); eq(run.hr, 155); eq(run.kind, 'run');
+});
+test('a Hevy workout that is also on Strava counts once and keeps the best of both', () => {
+  const all = T.merge(hevyFile(), stravaFile());
+  eq(all.length, 3);
+  const push = all.find(s => s.title === 'Push, heavy');
+  eq([push.src, push.hr, push.kcal, push.ex[0].sets.length], ['both', 120, 300, 2]);
+});
+test('connector data gives the same sessions, winter and summer time', () => {
+  for (const [utc, local] of [['2026-12-23T18:12:16+00:00', '2026-12-23T19:12:16'], ['2026-07-01T16:00:00+00:00', '2026-07-01T18:00:00']]) {
+    const end = new Date(Date.parse(utc) + 60 * 60e3).toISOString();
+    const h = T.fromHevyApi([{ id: 'a', title: 'X', start_time: utc, end_time: end, exercises: [{ title: 'Squat', sets: [{ type: 'normal', weight_kg: 80, reps: 5 }] }] }]);
+    const s = T.fromStravaApi([{ id: '9', name: 'X', description: 'Logged with hevyapp.com', sport_type: 'WeightTraining', start_local: local, summary: { moving_time: 3600, distance: 0, total_calories: 250 } }]);
+    const all = T.merge(h, s);
+    eq([all.length, all[0].src, all[0].kcal], [1, 'both', 250]);
+  }
+});
+test('merged in another time zone, but not two different workouts an hour apart', () => {
+  const h = hevyFile()[0], s = stravaFile()[0];
+  eq(T.merge([h], [{ ...s, start: h.start + 36e5 }]).length, 1);
+  eq(T.merge([h], [{ ...s, start: h.start + 36e5, title: 'Other' }]).length, 2);
+});
+test('a run during a gym session stays a run; a watch recording of the gym merges', () => {
+  const h = hevyFile()[0], base = { ...stravaFile()[1], start: h.start + 6e5 };
+  eq(T.merge([h], [base]).length, 2);
+  eq(T.merge([h], [{ ...base, kind: 'other', sport: 'Workout' }]).length, 1);
+});
+test('one outing recorded twice counts once, the longest', () => {
+  const r = stravaFile()[1], all = T.merge([], [r, { ...r, id: 's3', min: 20, start: r.start + 3e5 }]);
+  eq(all.map(s => [s.id, s.double]).sort(), [['s2', false], ['s3', true]]);
+});
+test('Strava alone still shows the sets Hevy wrote there', () => {
+  eq(T.merge([], stravaFile())[1].ex, [{ name: 'Bench Press (Barbell)', sets: [{ w: 60, r: 6, km: null, s: null, warm: false }] }]);
+});
+test('unknown and empty files are refused', () => {
+  assert.throws(() => T.readFile('a,b\n1,2'), /unknown/); assert.throws(() => T.readFile(''), /unknown/);
+  assert.throws(() => T.readFile(HEVY.split('\n')[0]), /empty/);
+});
+test('weeks start on Monday, months take over for long periods', () => {
+  eq(T.monday(at(2026, 12, 27, 15)), at(2026, 12, 21)); eq(T.monday(at(2026, 12, 21)), at(2026, 12, 21));
+  const all = T.merge(hevyFile(), stravaFile()), w = T.buckets(all, at(2026, 3, 2), at(2026, 3, 15, 12));
+  eq(w.list.map(b => b.n), [3, 0]); eq(w.list[0].run, 30);
+  assert(T.buckets(all, at(2024, 1, 1), at(2026, 3, 15)).byMonth);
+});
+test('estimated maximum', () => {
+  eq(T.oneRep({ w: 60, r: 6 }), 72); eq(T.oneRep({ w: 100, r: 1 }), 100); eq(T.oneRep({ w: 60, r: 15 }), null);
+  eq(T.exercises(hevyFile()), [{ name: 'Bench Press (Barbell)', points: [{ t: at(2026, 3, 5, 18), v: 72, w: 60, r: 6 }] }]);
+});
+test('the example merges cleanly', () => {
+  const e = example(at(2026, 12, 27, 12)), all = T.merge(e.hevy, e.strava);
+  eq(all.filter(s => s.kind === 'strength').length, e.hevy.length); assert(all.every(s => !s.double));
+});

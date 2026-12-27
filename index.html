@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Trainingsoverzicht</title>
+<meta name="claude:search" content="Training overview that puts Hevy strength workouts and Strava activities in one timeline and counts synced workouts once. Shows hours per week, estimated strength per exercise, running pace and a session log. Red running-track header with white lanes, Dutch or English. Also known as a fitness dashboard or training log.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1513);--ink:light-dark(#221714,#f6ece8);--dim:light-dark(#6b5a55,#bfaea8);--rule:light-dark(#e4d9d5,#43342f);--wash:light-dark(#f8f1ee,#2a201d);
+--track:light-dark(#b93a1f,#8f2c17);--strength:light-dark(#1f5fbf,#4a86e0);--run:light-dark(#d8492b,#e0603f);--other:light-dark(#1a9a80,#1fa287);--din:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,36px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}
+h1,h2,h3,dd{font-family:var(--din);line-height:1.08;margin:0;font-weight:600;text-wrap:balance}
+h1{font-size:clamp(32px,5.4vw,52px)}h2{font-size:26px}h3{font-size:19px;margin:22px 0 4px}p{margin:0;max-width:68ch}
+header{background:repeating-linear-gradient(transparent 0 12px,#ffffffb0 12px 14px) bottom/100% 42px no-repeat var(--track);color:#fff;padding-bottom:72px!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top{justify-content:space-between;margin-bottom:26px}
+#status{margin-top:10px;min-height:1.5em}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:18px 24px;margin:26px auto 0}
+dt{font-size:14px}dd{font-size:32px}
+button,.file,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;max-width:100%}
+button:hover,.file:hover,select:hover{border-color:var(--ink)}
+header button,header .file{background:transparent;color:#fff;border-color:#ffffffa0}header button:hover,header .file:hover{background:#fff;color:#7c2411}
+header .main{background:#fff;color:#7c2411;font-weight:600}
+:focus-visible,.file:focus-within{outline:3px solid var(--strength);outline-offset:2px}header :focus-visible,header .file:focus-within{outline-color:#fff}
+.file{display:inline-flex;align-items:center;position:relative}.file input{position:absolute;opacity:0;width:1px;height:1px}
+#filters{justify-content:space-between;gap:12px 24px}
+[aria-pressed]{display:inline-flex;align-items:center;gap:8px}[aria-pressed=false]{color:var(--dim);text-decoration:line-through}[aria-pressed=false] i{opacity:.3}
+i.strength,i.run,i.other{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none;background:var(--strength)}i.run{background:var(--run)}i.other{background:var(--other)}
+.dim{color:var(--dim)}small,.small{font-size:14px}
+#weeks{display:grid;grid-template-columns:auto 1fr;gap:0 8px;margin-top:20px}
+#yaxis{position:relative;width:34px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}#yaxis span{position:absolute;right:0;transform:translateY(50%)}
+#cols{height:clamp(200px,34vh,300px);display:flex;border-bottom:1px solid var(--dim);position:relative}
+#cols hr{position:absolute;inset-inline:0;margin:0;border:0;border-top:1px solid var(--rule)}
+#cols button{all:unset;flex:1;height:100%;display:flex;flex-direction:column-reverse;align-items:center;gap:2px;position:relative;cursor:pointer}
+#cols button:hover,#cols button:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent)}#cols button:focus-visible{outline:2px solid var(--ink)}
+#cols b{width:min(24px,72%);background:var(--strength);min-height:2px}#cols b.run{background:var(--run)}#cols b.other{background:var(--other)}#cols b:last-child{border-radius:4px 4px 0 0}
+#xaxis{grid-column:2;display:flex;font-size:13px;color:var(--dim);height:22px}#xaxis span{flex:1;position:relative}#xaxis em{position:absolute;left:0;font-style:normal;white-space:nowrap}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px 48px}
+.two svg{display:block;width:100%;height:220px;margin-top:12px;touch-action:pan-y}svg text{fill:var(--dim);font-size:13px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.wash{background:var(--wash)}
+details{border-top:1px solid var(--rule)}summary{display:grid;grid-template-columns:12px 5.6em minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:11px 4px;cursor:pointer;list-style:none;min-height:44px}summary::-webkit-details-marker{display:none}
+summary:hover{background:var(--wash)}summary b{overflow-wrap:anywhere;font-weight:600}summary .v{text-align:right;font-variant-numeric:tabular-nums}
+.no summary b,.no summary .v{color:var(--dim);text-decoration:line-through}
+.in{padding:2px 4px 16px 28px}.in ul{margin:8px 0 0;padding:0;list-style:none}.in li{padding:3px 0}
+#more{margin-top:16px}#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 11px;border-radius:4px;font-size:14px;max-width:260px;white-space:pre-line;left:0;top:0}
+footer{border-top:1px solid var(--rule)}footer p+p{margin-top:8px}a{color:inherit}
+body.drop{outline:6px dashed var(--strength);outline-offset:-6px}
+@media(max-width:560px){summary{grid-template-columns:12px minmax(0,1fr) auto}summary .d{grid-column:2;grid-row:2;font-size:14px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="row top"><strong data-t="name"></strong><div class="row">
+    <button id="live" class="main" data-t="live" hidden></button>
+    <label class="file"><span data-t="open"></span><input id="file" type="file" accept=".csv,text/csv" multiple></label>
+    <button id="clear" data-t="clear" hidden></button><button id="lang"></button></div></div>
+  <h1 id="title"></h1>
+  <p id="status" role="status"></p>
+  <dl id="figures"></dl>
+</header>
+<main>
+  <section class="band">
+    <div id="filters" class="row"><label class="row"><span data-t="period"></span><select id="period"></select></label><div id="kinds" class="row"></div></div>
+    <h2 id="chartTitle" style="margin-top:26px"></h2>
+    <div id="weeks"><div id="yaxis" aria-hidden="true"></div><div id="cols"></div><div id="xaxis" aria-hidden="true"></div></div>
+  </section>
+  <section class="band wash"><div class="two">
+    <div><div class="head"><h2 data-t="strengthTitle"></h2><select id="exercise"></select></div><p id="exText" class="dim"></p><svg id="exChart" role="img"></svg></div>
+    <div><div class="head"><h2 data-t="paceTitle"></h2></div><p id="paceText" class="dim"></p><svg id="paceChart" role="img"></svg></div>
+  </div></section>
+  <section class="band"><h2 data-t="log"></h2><div id="log"></div><button id="more" data-t="more" hidden></button></section>
+</main>
+<footer class="band small"><p data-t="how1"></p><p data-t="how2"></p><p data-t="privacy"></p></footer>
+<div id="tip" hidden></div>
+<script src="train.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
