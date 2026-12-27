@@ -4,9 +4,10 @@
   const now = () => T.wall(Date.now());
   let store = {}; try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
   const prefs = { lang: 'nl', period: 26, off: [], exercise: '', ...store.prefs };
-  let raw = store.data || null; // { hevy: [], strava: [] } from files; live data is never stored
+  let raw = null; // { hevy: [], strava: [] } from files; live data is never stored
   let isLive = false, mcp = null, busy = false, all = [], shown = 25, notes = [], t = TEXT[prefs.lang] || TEXT.nl;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ prefs, data: isLive ? store.data : raw })); } catch { } };
+  let ready = false; // stored exports are loaded after the update check, see updater.js
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ prefs, data: isLive || !ready ? store.data : raw })); } catch { } };
 
   /* ---- formats ---- */
   const loc = () => prefs.lang === 'nl' ? 'nl-NL' : 'en-GB';
@@ -32,7 +33,7 @@
   function draw() {
     t = TEXT[prefs.lang] || TEXT.nl; document.documentElement.lang = prefs.lang;
     document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t[n.dataset.t]; });
-    document.title = t.name; $('lang').textContent = t.lang;
+    document.title = t.name; $('lang').textContent = t.lang; Updater.render(t);
     const data = raw || Example(now());
     all = T.merge(data.hevy || [], data.strava || []);
     const { from, to, list } = slice(), counted = list.filter(s => !s.double);
@@ -45,7 +46,7 @@
   function header(data, list, from, to) {
     $('title').textContent = `${list.length ? list.length + ' ' + (list.length === 1 ? t.session : t.sessions) : t.none} ${t['in' + prefs.period]}`;
     const h = (data.hevy || []).length, s = (data.strava || []).length;
-    const line = busy ? t.loading : !raw ? (mcp ? t.exampleLive : t.example) : h && s ? t.got(h, s, all.filter(x => x.src === 'both').length) : h ? t.only.hevy(h) : t.only.strava(s);
+    const line = busy ? t.loading : !ready && store.data ? t.updateBusy : !raw ? (mcp ? t.exampleLive : t.example) : h && s ? t.got(h, s, all.filter(x => x.src === 'both').length) : h ? t.only.hevy(h) : t.only.strava(s);
     $('status').textContent = [line, ...notes.map(f => f())].join(' ');
     const sum = (k, f) => list.filter(x => !k || x.kind === k).reduce((a, x) => a + (f(x) || 0), 0);
     const weeksHit = new Set(list.map(x => T.monday(x.start))).size, weeksAll = Math.round((T.monday(to) - T.monday(from)) / (7 * T.DAY)) + 1;
@@ -121,6 +122,7 @@
 
   /* ---- loading ---- */
   async function openFiles(files) {
+    await loaded; Updater.seal();
     const next = isLive || !raw ? {} : { ...raw }; notes = []; let ok = false;
     for (const f of files) try { const r = T.readFile(await f.text()); next[r.source] = r.sessions; ok = true; }
       catch (e) { const k = e.message === 'empty' ? 'empty' : 'unknown', name = f.name; notes.push(() => t[k](name)); }
@@ -167,6 +169,7 @@
   addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
   addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); if (e.dataTransfer.files.length) openFiles([...e.dataTransfer.files]); });
   let width = 0; const resize = new ResizeObserver(() => { if (Math.abs(innerWidth - width) > 1) { width = innerWidth; draw(); } }); resize.observe(document.body);
+  const loaded = Updater.start(t).then(() => { ready = true; if (store.data) { Updater.seal(); raw = store.data; } draw(); });
   draw();
   if (window.claude?.use) window.claude.use('mcp').then(m => { mcp = m; if (m) loadLive(); }).catch(() => { });
 }

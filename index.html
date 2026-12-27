@@ -47,6 +47,7 @@ summary:hover{background:var(--wash)}summary b{overflow-wrap:anywhere;font-weigh
 .no summary b,.no summary .v{color:var(--dim);text-decoration:line-through}
 .in{padding:2px 4px 16px 28px}.in ul{margin:8px 0 0;padding:0;list-style:none}.in li{padding:3px 0}
 #more{margin-top:16px}#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 11px;border-radius:4px;font-size:14px;max-width:260px;white-space:pre-line;left:0;top:0}
+#update{padding-block:12px;border-bottom:1px solid var(--rule)}#update p{flex:1 1 280px}.go{background:var(--strength);border-color:var(--strength);color:#fff;font-weight:600}.check{min-height:44px;cursor:pointer}.check input{width:20px;height:20px}#updates .row{margin-top:6px;gap:8px 18px}
 footer{border-top:1px solid var(--rule)}footer p+p{margin-top:8px}a{color:inherit}
 body.drop{outline:6px dashed var(--strength);outline-offset:-6px}
 @media(max-width:560px){summary{grid-template-columns:12px minmax(0,1fr) auto}summary .d{grid-column:2;grid-row:2;font-size:14px}}
@@ -62,6 +63,7 @@ body.drop{outline:6px dashed var(--strength);outline-offset:-6px}
   <p id="status" role="status"></p>
   <dl id="figures"></dl>
 </header>
+<div id="update" class="band wash" role="status" hidden><div class="row"><p id="updateText"></p><button id="updateInstall" class="go" data-t="updateInstall"></button><button id="updateLater" data-t="updateLater"></button></div></div>
 <main>
   <section class="band">
     <div id="filters" class="row"><label class="row"><span data-t="period"></span><select id="period"></select></label><div id="kinds" class="row"></div></div>
@@ -74,8 +76,11 @@ body.drop{outline:6px dashed var(--strength);outline-offset:-6px}
   </div></section>
   <section class="band"><h2 data-t="log"></h2><div id="log"></div><button id="more" data-t="more" hidden></button></section>
 </main>
-<footer class="band small"><p data-t="how1"></p><p data-t="how2"></p><p data-t="privacy"></p></footer>
+<footer class="band small"><p data-t="how1"></p><p data-t="how2"></p><p data-t="privacy"></p>
+  <div id="updates" hidden><h3 data-t="updateTitle"></h3><p id="updateState" role="status"></p><div class="row"><label class="row check"><input id="updateAuto" type="checkbox"><span data-t="updateAuto"></span></label><button id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div></div></footer>
 <div id="tip" hidden></div>
+<script src="tool.js"></script>
+<script src="updater.js"></script>
 <script src="train.js"></script>
 <script src="example.js"></script>
 <script src="text.js"></script>

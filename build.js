@@ -1,5 +1,9 @@
 // Makes dist/Trainingsoverzicht.html: the whole program in one file that opens with a double click.
-const fs = require('node:fs');
-const html = fs.readFileSync('index.html', 'utf8').replace(/<script src="(.+?)"><\/script>/g, (_, f) => `<script>\n${fs.readFileSync(f, 'utf8')}</script>`);
-fs.mkdirSync('dist', { recursive: true });
-fs.writeFileSync('dist/Trainingsoverzicht.html', html);
+// The content security policy makes the browser refuse every connection except to this program's own updates.
+const fs = require('node:fs'), path = require('node:path'), TOOL = require('./tool.js');
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), dist = path.join(__dirname, 'dist');
+const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/; form-action 'none'; base-uri 'none'">`;
+const html = read('index.html').replace('<meta charset="utf-8">', m => `${m}\n${csp}`)
+  .replace(/<script src="(.+?)"><\/script>/g, (_, f) => `<script>\n${read(f)}</script>`);
+fs.mkdirSync(dist, { recursive: true });
+fs.writeFileSync(path.join(dist, TOOL.file), html);

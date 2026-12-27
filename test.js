@@ -1,5 +1,7 @@
 process.env.TZ = 'Europe/Amsterdam';
 const { test } = require('node:test'), eq = require('node:assert').deepEqual, assert = require('node:assert');
+const { isNewer } = require('./updater.js'), TOOL = require('./tool.js'), TEXT = require('./text.js');
+const fs = require('node:fs'), { execFileSync } = require('node:child_process');
 const T = require('./train.js'), { example } = require('./example.js');
 const at = (...a) => Date.UTC(a[0], a[1] - 1, ...a.slice(2));
 
@@ -88,4 +90,17 @@ test('estimated maximum', () => {
 test('the example merges cleanly', () => {
   const e = example(at(2026, 12, 27, 12)), all = T.merge(e.hevy, e.strava);
   eq(all.filter(s => s.kind === 'strength').length, e.hevy.length); assert(all.every(s => !s.double));
+});
+test('versions compare as numbers', () => {
+  assert(isNewer('1.10.0', '1.9.3') && !isNewer('1.0.0', '1.0.0') && !isNewer('0.9.9', '1.0.0'));
+});
+test('Dutch and English have the same texts, and every text on the page exists', () => {
+  eq(Object.keys(TEXT.nl).sort(), Object.keys(TEXT.en).sort());
+  for (const [, k] of fs.readFileSync(__dirname + '/index.html', 'utf8').matchAll(/data-t="(\w+)"/g)) assert(k in TEXT.nl, k);
+});
+test('the build is one file that may only reach its own updates', () => {
+  execFileSync(process.execPath, [__dirname + '/build.js']);
+  const html = fs.readFileSync(`${__dirname}/dist/${TOOL.file}`, 'utf8');
+  assert.match(html, /default-src 'none'.*connect-src https:\/\/raw\.githubusercontent\.com\/svgbml\/training-overview\/program\/;/);
+  assert.doesNotMatch(html, /<script[^>]+src=/);
 });

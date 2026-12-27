@@ -21,6 +21,11 @@ const TEXT = {
     how1: 'Exporteren uit Hevy: Profiel, Settings, Export & Import Data. Uit Strava: strava.com, Settings, My Account, Download your account; pak het archief uit en open activities.csv.',
     how2: 'Hevy zet trainingen ook op Strava. Die worden herkend aan de starttijd of aan overlap en tellen één keer. Het maximum is een schatting met de formule van Epley: gewicht × (1 + herhalingen ÷ 30). Warming-ups en ondersteunde oefeningen tellen daarin niet mee.',
     privacy: 'Je gegevens blijven in deze browser. Live gegevens komen via je eigen koppelingen in Claude en worden niet bewaard.',
+    versionNow: 'Dit is versie {now}.', updateTitle: 'Updates', updateAuto: 'Elke dag automatisch naar updates zoeken', updateCheck: 'Zoek nu', updatePage: 'Alle versies op GitHub', updateInstall: 'Bijwerken', updateLater: 'Sluiten',
+    updateBusy: 'Bezig met zoeken naar updates.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken naar updates lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Alle versies op GitHub, onderaan de pagina.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
     sports: { Run: 'Hardlopen', TrailRun: 'Trailrun', VirtualRun: 'Virtueel hardlopen', Ride: 'Fietsen', VirtualRide: 'Virtueel fietsen', EBikeRide: 'E-bike', Walk: 'Wandelen', Hike: 'Hiken', Swim: 'Zwemmen', WeightTraining: 'Krachttraining', Workout: 'Workout', Rowing: 'Roeien', Yoga: 'Yoga' },
   },
   en: {
@@ -45,6 +50,12 @@ const TEXT = {
     how1: 'Export from Hevy: Profile, Settings, Export & Import Data. From Strava: strava.com, Settings, My Account, Download your account; unzip the archive and open activities.csv.',
     how2: 'Hevy also posts workouts to Strava. Those are recognised by start time or overlap and count once. The maximum is an estimate by the Epley formula: weight × (1 + reps ÷ 30). Warm-ups and assisted exercises are left out of it.',
     privacy: 'Your data stays in this browser. Live data comes through your own Claude connectors and is not stored.',
+    versionNow: 'This is version {now}.', updateTitle: 'Updates', updateAuto: 'Check for updates automatically every day', updateCheck: 'Check now', updatePage: 'All versions on GitHub', updateInstall: 'Update', updateLater: 'Close',
+    updateBusy: 'Checking for updates.', updateNone: 'You have the latest version.', updateFail: 'Checking for updates failed. Check your internet connection or try again later.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through All versions on GitHub, at the bottom of the page.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
     sports: { WeightTraining: 'Strength training', EBikeRide: 'E-bike ride' },
   },
 };
+if (typeof module !== 'undefined') module.exports = TEXT;
