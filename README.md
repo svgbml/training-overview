@@ -4,6 +4,10 @@ Zet krachttrainingen uit Hevy en activiteiten uit Strava in één overzicht. Hev
 
 *English: one overview of Hevy workouts and Strava activities, with synced workouts counted once. Runs offline in your browser; use the English button at the top right.*
 
+<!-- screenshots:start -->
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Trainingsoverzicht met verzonnen gegevens: totalen en een grafiek met de uren per week" width="1200"></picture>
+<!-- screenshots:end -->
+
 ## Gebruiken
 
 1. Open `Trainingsoverzicht.html` met een dubbelklik. Installeren is niet nodig en het werkt zonder internet.
