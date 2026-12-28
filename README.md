@@ -13,7 +13,7 @@ Zet krachttrainingen uit Hevy en activiteiten uit Strava in één overzicht. Hev
 1. Download `Trainingsoverzicht.html` bij [Releases](../../releases/latest) en open het met een dubbelklik. Installeren is niet nodig en het werkt zonder internet.
 2. Sleep je exports in het venster:
    - Hevy: Profiel, Settings, [Export & Import Data](https://github.com/DuarteSantos8/openGym/blob/main/docs/DATA_IMPORTS.md)
-   - Strava: [Settings, My Account, Download your account](https://support.strava.com/en-us/articles/15401919). Pak het archief uit en kies `activities.csv`. Zet je Strava-taal op Engels.
+   - Strava: [Settings, My Account, Download your account](https://support.strava.com/en-us/articles/15401919-how-do-i-export-my-strava-data). Pak het archief uit en kies `activities.csv`. Zet je Strava-taal op Engels.
 
 Tot die tijd zie je een voorbeeld met verzonnen gegevens.
 
