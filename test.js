@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Amsterdam';
 const { test } = require('node:test'), eq = require('node:assert').deepEqual, assert = require('node:assert');
 const { isNewer } = require('./updater.js'), TOOL = require('./tool.js'), TEXT = require('./text.js');
 const fs = require('node:fs'), { execFileSync } = require('node:child_process');
-const M = require('./muscles.js'), T = require('./train.js'), { example } = require('./example.js');
+const M = require('./muscles.js'), R = require('./recovery.js'), T = require('./train.js'), { example } = require('./example.js');
 const at = (...a) => Date.UTC(a[0], a[1] - 1, ...a.slice(2));
 
 const HEVY = `"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
@@ -115,6 +115,38 @@ test('a stall needs three weeks and three sessions without a new best', () => {
   eq(on([0, 7, 14, 36, 43, 50], flat), []);                // starts again after a break
   eq(on([0, 7, 14, 21, 28], i => [i === 1 ? 70 : 60, 6]).map(x => [x.w, x.weeks]), [[70, 3]]);
   eq(T.stalls([0, 7, 14, 21].map(d => lift(day(d), [[20, 10]], 'Pull Up (Assisted)')), day(21)), []);
+});
+test('sleep files: Samsung Health and a table of your own', () => {
+  const samsung = `com.samsung.shealth.sleep,6310049,14
+efficiency,com.samsung.health.sleep.start_time,com.samsung.health.sleep.time_offset,com.samsung.health.sleep.end_time,com.samsung.health.sleep.datauuid
+90,2026-07-01 21:30:00.000,UTC+0200,2026-07-02 05:00:00.000,a,
+90,2026-07-01 22:00:00.000,UTC+0200,2026-07-02 05:30:00.000,b,
+90,2026-12-01 23:00:00.000,UTC+0100,2026-12-02 06:00:00.000,c,
+`;
+  eq(R.readSleep(samsung), [{ end: at(2026, 7, 2, 7, 30), h: 8 }, { end: at(2026, 12, 2, 7), h: 7 }]); // the first two overlap: one night
+  const own = [{ end: at(2026, 12, 27), h: 7.5 }];
+  for (const f of ['date,hours\n2026-12-27,7.5', 'Datum;Uren\n27-12-2026;7,5\n28-12-2026;', 'datum,slaap\n27-12-2026,7:30', 'date,sleep\n2026-12-27,7h 30m']) eq(R.readSleep(f), own, f);
+  eq(R.readSleep(HEVY), null); eq(R.readSleep(STRAVA), null); eq(R.readSleep(''), null);
+});
+test('rest days, sleep and the change against the last three times', () => {
+  const day = n => at(2026, 3, 1, 18) + n * T.DAY, walk = n => ({ kind: 'other', sport: 'Walk', start: day(n), ex: [] });
+  const l = [lift(day(0), [[60, 6]]), lift(day(2), [[60, 6]]), walk(3), lift(day(5), [[66, 6]]), lift(day(6), [[62, 6]]), { ...lift(day(6), [[90, 6]]), double: true }];
+  const got = R.results(l, [{ end: day(5) - 11 * 36e5, h: 7 }, { end: day(5) - 2 * 36e5, h: 1 }, { end: day(5) + 36e5, h: 3 }, { end: day(6) - 36e5, h: 1 }]);
+  eq(got.map(p => [Math.round(p.change * 10) / 10, p.rest, p.sleep]), [[10, 2, 8], [0, 0, null]]); // a nap before counts, one after does not
+  const run = (n, km, min) => ({ kind: 'run', sport: 'Run', start: day(n), km, min, ex: [] });
+  const runs = R.results([run(0, 5, 30), run(2, 5, 30), run(4, 10, 30 * 2 ** 1.06), run(6, 5, 25), run(8, 42, 300)], null);
+  eq(runs.map(p => Math.round(p.change)), [0, 20]);
+});
+test('a verdict only with enough workouts and a clear pattern', () => {
+  const make = (n, change) => Array.from({ length: n }, (_, i) => ({ rest: i % 4, sleep: null, change: change(i) }));
+  eq(R.compare(make(11, i => i % 4), 'rest').verdict, 'few'); eq(R.compare(make(40, i => i % 4), 'sleep').verdict, 'few');
+  eq(R.compare(make(12, i => i % 4), 'rest').verdict, 'better'); eq(R.compare(make(24, i => -(i % 4)), 'rest').verdict, 'worse');
+  eq(R.compare(make(24, () => 1), 'rest').verdict, 'none');
+  eq(R.compare([{ rest: 9, sleep: 6, change: 1 }, { rest: 7, sleep: 6.1, change: 3 }], 'rest').groups.map(g => g.n), [0, 0, 0, 1]);
+  // Without any pattern a verdict should turn up in about 1 of 20 cases, not more.
+  let seed = 3, found = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 200; k++) if (R.compare(make(24, rnd), 'rest').verdict !== 'none') found++;
+  assert(found >= 2 && found <= 20, String(found));
 });
 test('the example merges cleanly', () => {
   const e = example(at(2026, 12, 27, 12)), all = T.merge(e.hevy, e.strava);

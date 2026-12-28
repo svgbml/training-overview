@@ -1,13 +1,14 @@
 {
-  const $ = id => document.getElementById(id), T = Train, M = Muscles, KINDS = ['strength', 'run', 'other'], KEY = 'training-overview';
+  const $ = id => document.getElementById(id), T = Train, M = Muscles, R = Recovery, KINDS = ['strength', 'run', 'other'], KEY = 'training-overview';
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== undefined && k !== '')); return n; };
   const now = () => T.wall(Date.now());
   let store = {}; try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
-  const prefs = { lang: 'nl', period: 26, off: [], muscles: {}, ...store.prefs };
+  const prefs = { lang: 'nl', period: 26, off: [], muscles: {}, recBy: 'rest', recOf: 'strength', ...store.prefs };
   let raw = null; // { hevy: [], strava: [] } from files; live data is never stored
+  let sleep = null; // from a file, kept apart so it also goes with live data
   let isLive = false, mcp = null, busy = false, all = [], shown = 25, notes = [], t = TEXT[prefs.lang] || TEXT.nl;
   let ready = false; // stored exports are loaded after the update check, see updater.js
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ prefs, data: isLive || !ready ? store.data : raw })); } catch { } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ prefs, data: isLive || !ready ? store.data : raw, sleep: ready ? sleep : store.sleep })); } catch { } };
 
   /* ---- formats ---- */
   const loc = () => prefs.lang === 'nl' ? 'nl-NL' : 'en-GB';
@@ -35,12 +36,12 @@
     from = weeksBack ? T.monday(to) - (weeksBack - 1) * 7 * T.DAY : T.monday(all.length ? all[all.length - 1].start : to);
     list = all.filter(s => s.start >= from && !prefs.off.includes(s.kind));
     if (!list.some(s => s.id === picked)) picked = list[0]?.id ?? null;
-    $('live').hidden = !mcp; $('live').disabled = busy; $('clear').hidden = !raw || isLive;
+    $('live').hidden = !mcp; $('live').disabled = busy; $('clear').hidden = !(raw && !isLive) && !sleep;
     toggles($('period'), [12, 26, 52, 0], p => [t['p' + p]], p => weeksBack === p, p => { prefs.period = p; shown = 25; });
     $('period').setAttribute('aria-label', t.period);
     toggles($('kinds'), KINDS, k => [el('i', { className: k }), t[k]], k => !prefs.off.includes(k), k => { prefs.off = prefs.off.includes(k) ? prefs.off.filter(x => x !== k) : [...prefs.off, k]; });
     const counted = list.filter(s => !s.double);
-    header(data, counted); calendar(); panel(); strength(counted); muscles(counted); running(counted); $('find').placeholder = t.find; $('find').setAttribute('aria-label', t.find); log();
+    header(data, counted); calendar(); panel(); strength(counted); muscles(counted); running(counted); recovery(data); $('find').placeholder = t.find; $('find').setAttribute('aria-label', t.find); log();
   }
   function toggles(box, items, label, on, act) {
     box.replaceChildren(...items.map((x, i) => { const b = el('button', { type: 'button', onclick: () => { act(x); save(); draw(); box.children[i].focus(); } }, ...label(x)); b.setAttribute('aria-pressed', on(x)); return b; }));
@@ -179,6 +180,33 @@
     $('runFigures').replaceChildren(...pairs([[t.distance, n0(km, 1) + ' km'], [t.longest, n0(Math.max(...runs.map(s => s.km)), 1) + ' km'], [t.avgPace, pace(sum(s => s.min) / km) + ' /km'], [t.bestPace, pace(Math.min(...runs.map(s => s.min / s.km))) + ' /km']]));
     line($('paceChart'), runs.map(s => ({ t: s.start, v: s.min / s.km, tip: `${pace(s.min / s.km)} /km\n${amount(s)}\n${date(s.start)}` })), 'var(--run)', true, pace, t.paceTitle);
   }
+  // Workouts in columns by rest or sleep; the bar is the middle one of each column.
+  function recovery(data) {
+    const nights = raw ? sleep : data.sleep, by = prefs.recBy, of = prefs.recOf, svg = $('recChart');
+    const seg = (id, items, key) => toggles($(id), items, k => [t.rec[k]], k => prefs[key] === k, k => { prefs[key] = k; });
+    seg('recBy', ['rest', 'sleep'], 'recBy'); seg('recOf', ['strength', 'run'], 'recOf');
+    const c = R.compare(R.results(all, nights).filter(p => p.t >= from && p.kind === of), by), noSleep = by === 'sleep' && !nights;
+    $('recVerdict').textContent = noSleep ? t.noSleep : c.verdict === 'few' ? t.recFew(c.points.length, c.enough) : t.recVerdict[c.verdict](t.rec[by].toLowerCase());
+    $('recNote').textContent = [by === 'rest' ? t.restNote : t.sleepNote, of === 'run' ? t.runNote : by === 'rest' ? t.liftNote : '', c.p === undefined ? '' : t.recTest(kg2(c.r), c.p < 0.001 ? '< 0.001'.replace('.', prefs.lang === 'nl' ? ',' : '.') : '= ' + n0(c.p, 3), c.points.length)].filter(Boolean).join(' ');
+    svg.replaceChildren(); svg.style.display = c.points.length ? '' : 'none'; if (!c.points.length) return;
+    const W = svg.clientWidth || 600, H = 300, L = 46, top = 34, B = 46, labels = t.recGroups[by], cw = (W - L) / labels.length, colour = `var(--${of})`, pct = v => `${v >= 0.05 ? '+' : v <= -0.05 ? '−' : ''}${n0(Math.abs(v), 1)}%`;
+    const s = (n, a, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; svg.append(e); return e; };
+    // An odd workout far away must not flatten the rest: it is drawn at the edge, its tooltip has the value.
+    const size = c.points.map(p => Math.abs(p.change)).sort((a, b) => a - b), lim = Math.max(2, size[Math.floor((size.length - 1) * 0.95)] * 1.1), step = [1, 2, 5, 10, 20, 50].find(x => lim / x <= 3) || 100;
+    const Y = v => top + (1 - Math.max(-1, Math.min(1, v / lim))) / 2 * (H - top - B);
+    for (let v = -Math.floor(lim / step) * step; v <= lim; v += step) { s('line', { x1: L, x2: W, y1: Y(v), y2: Y(v), stroke: v ? 'var(--rule)' : 'var(--dim)' }); s('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end' }, v ? pct(v).replace(/[.,]0/, '') : '0%'); }
+    labels.forEach((label, i) => { const x = L + (i + 0.5) * cw, g = c.groups[i];
+      s('text', { x, y: H - 24, 'text-anchor': 'middle' }, label); s('text', { x, y: H - 6, 'text-anchor': 'middle' }, `n = ${g.n}`);
+      const near = c.points.filter(p => p.group === i).sort((a, b) => a.change - b.change), row = [];
+      for (const p of near) { // next to each other where they would overlap
+        const y = Y(p.change), taken = row.filter(q => Math.abs(q.y - y) < 10).map(q => q.k); let k = 0; while (taken.includes(k)) k++; row.push({ y, k });
+        const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 11, dot = s('circle', { cx: x + Math.max(-cw / 2 + 6, Math.min(cw / 2 - 6, off)), cy: y, r: 5, fill: colour, 'fill-opacity': 0.55 });
+        hover(dot, [name(p), pct(p.change), date(p.t), p.rest === null ? '' : t.restDays(p.rest), p.sleep === null ? '' : t.slept(dur(p.sleep * 60))].filter(Boolean).join('\n')); }
+      if (g.n >= 3) { s('line', { x1: x - Math.min(46, cw * 0.42), x2: x + Math.min(46, cw * 0.42), y1: Y(g.median), y2: Y(g.median), stroke: 'var(--ink)', 'stroke-width': 3, 'pointer-events': 'none' }); }
+      s('text', { x, y: 16, 'text-anchor': 'middle', class: 'val' }, g.n >= 3 ? pct(g.median) : '–'); });
+    svg.setAttribute('aria-label', `${t.recTitle}: ${labels.map((l, i) => `${l}: ${c.groups[i].n >= 3 ? pct(c.groups[i].median) : '–'} (n = ${c.groups[i].n})`).join('; ')}`);
+  }
+  const kg2 = v => n0(v, 2).replace('-', '−');
   function log() {
     const q = $('find').value.trim().toLowerCase(), hits = q ? list.filter(s => [name(s), sport(s.sport), ...s.ex.map(e => e.name)].some(x => x.toLowerCase().includes(q))) : list, out = []; let month = '';
     for (const s of hits.slice(0, shown)) {
@@ -195,7 +223,9 @@
   async function openFiles(files) {
     await loaded; Updater.seal();
     const next = isLive || !raw ? {} : { ...raw }; notes = []; let ok = false;
-    for (const f of files) try { const r = T.readFile(await f.text()); next[r.source] = r.sessions; ok = true; }
+    for (const f of files) try { const text = await f.text(), nights = R.readSleep(text);
+      if (nights) { const n = nights.length, name = f.name; if (n) { sleep = nights; notes.push(() => t.nights(n)); save(); } else notes.push(() => t.empty(name)); continue; }
+      const r = T.readFile(text); next[r.source] = r.sessions; ok = true; }
       catch (e) { const k = e.message === 'empty' ? 'empty' : 'unknown', name = f.name; notes.push(() => t[k](name)); }
     if (ok) { raw = next; isLive = false; shown = 25; save(); }
     draw();
@@ -231,7 +261,7 @@
 
   $('file').onchange = e => { openFiles([...e.target.files]); e.target.value = ''; };
   $('live').onclick = loadLive;
-  $('clear').onclick = () => { raw = null; store.data = null; prefs.muscles = {}; notes = []; save(); draw(); };
+  $('clear').onclick = () => { if (!isLive) raw = null; store.data = null; sleep = null; store.sleep = null; prefs.muscles = {}; notes = []; save(); draw(); };
   $('lang').onclick = () => { prefs.lang = prefs.lang === 'nl' ? 'en' : 'nl'; save(); draw(); };
   $('more').onclick = () => { shown += 50; log(); };
   $('find').oninput = () => { shown = 25; log(); };
@@ -241,7 +271,7 @@
   addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
   addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); if (e.dataTransfer.files.length) openFiles([...e.dataTransfer.files]); });
   let width = 0; const resize = new ResizeObserver(() => { if (Math.abs(innerWidth - width) > 1) { width = innerWidth; draw(); } }); resize.observe(document.body);
-  const loaded = Updater.start(t).then(() => { ready = true; if (store.data) { Updater.seal(); raw = store.data; } draw(); });
+  const loaded = Updater.start(t).then(() => { ready = true; if (store.data || store.sleep) Updater.seal(); if (store.data && !isLive) raw = store.data; sleep = store.sleep || null; draw(); });
   draw();
   if (window.claude?.use) window.claude.use('mcp').then(m => { mcp = m; if (m) loadLive(); }).catch(() => { });
 }

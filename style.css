@@ -58,7 +58,7 @@ svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--dim);font:13
 #which{margin-top:20px;border-bottom:1px solid var(--rule)}#which summary{display:block}#which summary::before{content:"+";display:inline-block;width:1.2em;font-weight:600}#which[open] summary::before{content:"−"}
 #whichList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px 28px;margin:16px 0 22px}#whichList label{display:grid;gap:4px;align-content:start}#whichList b{font-weight:600}
 select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;min-height:44px;padding:8px 10px;width:100%}#whichList .open select{border-color:var(--warn)}
-.line{border-top:1px solid var(--rule)}
+#recTools{margin-top:20px;gap:12px 24px}#recVerdict{margin-top:18px;font-weight:600}#recChart{height:300px;margin-top:12px}#recNote{margin-top:12px}#recChart .val{fill:var(--ink);font-weight:600}
 .more{margin-top:24px}
 #running{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px 48px;margin-top:20px;align-items:center}#running dl{display:grid;margin:0;gap:14px}#running .none{grid-column:1/-1}
 .wash{background:var(--wash)}
