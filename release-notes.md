@@ -1,0 +1,2 @@
+- Er is een knop om een probleem of idee te melden. Je ziet de tekst voordat je iets verstuurt.
+- De licentietekst van het lettertype zit nu in het bestand.
