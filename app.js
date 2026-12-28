@@ -31,6 +31,7 @@
     t = TEXT[prefs.lang] || TEXT.nl; document.documentElement.lang = prefs.lang;
     document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t[n.dataset.t]; });
     document.title = t.name; $('lang').textContent = t.lang; Updater.render(t);
+    feedback($('feedback'), { ...TOOL, lang: prefs.lang });
     const data = raw || Example(now()), weeksBack = +prefs.period;
     all = T.merge(data.hevy || [], data.strava || []); to = now();
     from = weeksBack ? T.monday(to) - (weeksBack - 1) * 7 * T.DAY : T.monday(all.length ? all[all.length - 1].start : to);
