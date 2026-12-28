@@ -3,16 +3,22 @@
   function example(now) {
     const DAY = 864e5, day0 = Math.floor(now / DAY) * DAY, hevy = [], strava = [];
     let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const STUCK = { 'Seated Row (Machine)': 45 }; // no progress in the last 45 days, to show the warning
     const plans = [
       ['Push', [['Bench Press (Barbell)', 50, 8], ['Shoulder Press (Dumbbell)', 16, 10], ['Triceps Pushdown', 22, 12]]],
       ['Pull', [['Lat Pulldown (Cable)', 48, 10], ['Seated Row (Machine)', 45, 10], ['Hammer Curl (Dumbbell)', 12, 10]]],
       ['Legs', [['Squat (Barbell)', 65, 6], ['Leg Press (Machine)', 110, 10], ['Seated Leg Curl (Machine)', 40, 12]]]];
     let turn = 0;
     for (let d = 180; d >= 1; d--) {
-      const t = day0 - d * DAY, wd = new Date(t).getUTCDay(), gain = 1 + (180 - d) / 180 * 0.18, holiday = d > 92 && d < 108;
+      const t = day0 - d * DAY, wd = new Date(t).getUTCDay(), gain = 1 + (180 - d) / 180 * 0.35, holiday = d > 92 && d < 108;
       if ([1, 3, 5].includes(wd) && !holiday && rnd() > 0.25) {
         const [title, list] = plans[turn++ % 3], start = t + (18 * 60 + Math.floor(rnd() * 40)) * 60e3, min = 48 + Math.round(rnd() * 25);
-        const ex = list.map(([name, w, r]) => ({ name, sets: [0, 1, 2, 3].map(i => ({ w: Math.round(w * gain * (i ? 1 : 0.6) / 2) * 2, r: i ? r - (i > 2 && rnd() > 0.5 ? 1 : 0) : 10, km: null, s: null, warm: !i })) }));
+        const ex = list.map(([name, w, r]) => { // first more reps, then more weight
+          const goal = w * (1 + r / 30) * (STUCK[name] && d < STUCK[name] ? 1 + (180 - STUCK[name]) / 180 * 0.35 : gain);
+          let kg = 2 * Math.floor(goal / (1 + r / 30) / 2); while (Math.floor((goal / kg - 1) * 30) > 12) kg += 2;
+          const top = Math.floor((goal / kg - 1) * 30);
+          return { name, sets: [0, 1, 2, 3].map(i => ({ w: i ? kg : Math.round(kg * 0.3) * 2, r: i ? top - (i > 2 && rnd() > 0.5 ? 1 : 0) : 10, km: null, s: null, warm: !i })) };
+        });
         const base = { title, start, min, km: null, kind: 'strength', sport: 'WeightTraining' };
         hevy.push({ ...base, id: 'h' + d, src: 'hevy', ex });
         strava.push({ ...base, id: 's' + d, src: 'strava', marked: true, ex: [], kcal: Math.round(min * 5.5) });

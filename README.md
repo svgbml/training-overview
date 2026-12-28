@@ -22,6 +22,8 @@ Tot die tijd zie je een voorbeeld met verzonnen gegevens.
 - Een kalender met elke training als teken: vierkant voor kracht, rond voor hardlopen, een ruit voor de rest. Hoe groter, hoe langer. Klik erop voor de sets
 - Uren per week, onder dezelfde kalender
 - Geschat maximum per oefening en looptempo per keer
+- Een waarschuwing als een oefening stilstaat
+- Sets per spiergroep per week, met het gemiddelde
 - Alle activiteiten met sets, hartslag en calorieën, met een zoekveld
 - Filters op periode en soort, in het Nederlands of Engels
 
@@ -36,12 +38,16 @@ Klik op *Bijwerken* om te vervangen. In Chrome en Edge kies je dan het programma
 - Een Hevy- en een Strava-training zijn dezelfde als Hevy ze zelf heeft geplaatst en de starttijd klopt, of als twee krachttrainingen minstens de helft van de tijd overlappen.
 - Twee opnames van dezelfde sport die elkaar overlappen tellen één keer. De kortste blijft doorgestreept in de lijst staan.
 - Het maximum is een [schatting volgens Epley](https://en.wikipedia.org/wiki/One-repetition_maximum), alleen bij sets tot en met 12 herhalingen.
+- Hevy zet de spiergroep niet in de export. Het programma leidt die af uit de naam van de oefening (`muscles.js`). Bij 374 standaardoefeningen uit Hevy komt de belangrijkste spiergroep overeen met die van Hevy; de regels zijn deels op die lijst afgestemd. In een laatste controle met deels nieuwe namen, vóór de laatste aanpassing, was dat 167 van de 184. Eigen oefeningen en andere talen kunnen dus misgaan. Kies de groep dan zelf bij *Welke oefening telt waar*.
+- Een set telt heel voor de belangrijkste spiergroep en half voor spiergroepen die meehelpen. Die telling voorspelde spiergroei en krachttoename het best in een [meta-analyse van 67 studies](https://doi.org/10.1007/s40279-025-02344-w). De kleurgrenzen van 5 en 10 sets komen uit een [eerdere meta-analyse](https://doi.org/10.1080/02640414.2016.1210197), waarin het verschil tussen die drie groepen net niet significant was (P = 0,074). Het zijn geen streefwaarden.
+- Een oefening staat stil als het geschatte maximum minstens drie weken en drie trainingen niet hoger is geworden. Drie weken is de ondergrens die [Barbell Medicine](https://www.barbellmedicine.com/blog/training-expectations-understanding-stalls/) noemt; een wetenschappelijke vaste grens is er niet. De drie trainingen en het opnieuw beginnen na een pauze van drie weken zijn eigen keuzes. Zelfs een gemeten maximum verschilt per keer [ongeveer 4%](https://doi.org/10.1186/s40798-020-00260-z) (mediaan), dus de waarschuwing is een signaal.
+- Oefeningen zonder gewicht, met ondersteuning of met alleen sets boven 12 herhalingen krijgen geen schatting en dus geen waarschuwing.
 - Geopende exports worden in je browser bewaard. *Gegevens wissen* verwijdert ze.
 - Zet je eigen exports niet in deze repository.
 
 ## Voor ontwikkelaars
 
-Er zijn geen dependencies. `train.js` leest en combineert de gegevens, `app.js` en `style.css` zijn de interface, `updater.js` doet de updates (naar [tool-starter](https://github.com/svgbml/tool-starter)), `text.js` bevat de teksten en `example.js` het verzonnen voorbeeld.
+Er zijn geen dependencies. `train.js` leest en combineert de gegevens, `muscles.js` koppelt oefeningen aan spiergroepen, `app.js` en `style.css` zijn de interface, `updater.js` doet de updates (naar [tool-starter](https://github.com/svgbml/tool-starter)), `text.js` bevat de teksten en `example.js` het verzonnen voorbeeld.
 
 ```
 node --test       # tests

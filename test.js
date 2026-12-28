@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Amsterdam';
 const { test } = require('node:test'), eq = require('node:assert').deepEqual, assert = require('node:assert');
 const { isNewer } = require('./updater.js'), TOOL = require('./tool.js'), TEXT = require('./text.js');
 const fs = require('node:fs'), { execFileSync } = require('node:child_process');
-const T = require('./train.js'), { example } = require('./example.js');
+const M = require('./muscles.js'), T = require('./train.js'), { example } = require('./example.js');
 const at = (...a) => Date.UTC(a[0], a[1] - 1, ...a.slice(2));
 
 const HEVY = `"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
@@ -86,9 +86,40 @@ test('estimated maximum', () => {
   eq(T.oneRep({ w: 60, r: 6 }), 72); eq(T.oneRep({ w: 100, r: 1 }), 100); eq(T.oneRep({ w: 60, r: 15 }), null);
   eq(T.exercises(hevyFile()), [{ name: 'Bench Press (Barbell)', points: [{ t: at(2026, 3, 5, 18), v: 72, w: 60, r: 6 }] }]);
 });
+test('muscle groups from the name, also where a name is misleading', () => {
+  for (const [name, main, help = []] of [['Bench Press (Barbell)', 'chest', ['shoulders', 'triceps']], ['Bench Press - Close Grip (Barbell)', 'triceps', ['chest', 'shoulders']], ['Leg Press (Machine)', 'quads', ['hams', 'glutes']],
+    ['Lying Leg Curl (Machine)', 'hams'], ['Lying Leg Raise', 'abs'], ['Hammer Curl (Dumbbell)', 'biceps', ['forearms']], ['Upright Row (Cable)', 'shoulders', ['back', 'biceps', 'forearms']], ['Triceps Pushdown', 'triceps'],
+    ['Calf Press (Machine)', 'calves'], ['Glute Kickback (Machine)', 'glutes', ['hams']], ['Triceps Kickback (Cable)', 'triceps'], ['Rowing Machine', ''], ['Something Else', '']])
+    eq(M.groupsOf(name), { main, help, own: false }, name);
+  eq(M.groupsOf('Something Else', { 'Something Else': 'back' }), { main: 'back', help: [], own: true });
+  eq(M.groupsOf('Bench Press', { 'Bench Press': '' }).main, ''); eq(M.groupsOf('constructor', {}).own, false);
+  for (const l of [TEXT.nl, TEXT.en]) eq(Object.keys(l.groups).sort(), [...M.GROUPS].sort());
+});
+const lift = (start, sets, name = 'Bench Press (Barbell)') => ({ kind: 'strength', start, ex: [{ name, sets: sets.map(([w, r, warm = false]) => ({ w, r, km: null, s: null, warm })) }] });
+test('sets per muscle group: whole, half, no warm-ups, right week', () => {
+  const w = [at(2026, 3, 2), at(2026, 3, 9)], l = [lift(at(2026, 3, 8, 23), [[20, 10, true], [60, 6], [60, 6], [60, 5]]), lift(at(2026, 3, 9), [[20, 8]], 'Odd One'), lift(at(2026, 3, 16), [[60, 6]])];
+  const { rows, names } = M.weeklySets(l, w, T.monday, {}), of = g => rows.find(r => r.group === g)?.sets;
+  eq([of('chest'), of('triceps'), of('shoulders'), of('back'), of('forearms')], [[3, 0], [1.5, 0], [1.5, 0], [0, 0], undefined]);
+  eq(names.map(n => [n.name, n.main, n.sets]), [['Odd One', '', 1], ['Bench Press (Barbell)', 'chest', 3]]);
+  eq(M.weeklySets(l, w, T.monday, { 'Odd One': 'back' }).rows.find(r => r.group === 'back').sets, [0, 1]);
+});
+test('a stall needs three weeks and three sessions without a new best', () => {
+  const day = n => at(2026, 3, 1, 18) + n * T.DAY, on = (days, set, now = days[days.length - 1]) => T.stalls(days.map((d, i) => lift(day(d), [set(i, d)])), day(now)), flat = () => [60, 6];
+  eq(on([0, 7, 14, 21], flat), [{ name: 'Bench Press (Barbell)', t: day(0), w: 60, r: 6, after: 3, weeks: 3 }]);
+  eq(on([0, 7, 14, 20], flat), []);                        // too short
+  eq(on([0, 14, 28], flat), []);                           // too few sessions
+  eq(on([0, 7, 14, 21], i => [60 + i, 6]), []);            // heavier
+  eq(on([0, 7, 14, 21], i => [60, i === 3 ? 7 : 6]), []);  // one more rep
+  eq(on([0, 7, 14, 21], i => [60, 12 + i]), []);           // more reps, above the range of the estimate
+  eq(on([0, 7, 14, 21], flat, 43), []);                    // no longer done
+  eq(on([0, 7, 14, 36, 43, 50], flat), []);                // starts again after a break
+  eq(on([0, 7, 14, 21, 28], i => [i === 1 ? 70 : 60, 6]).map(x => [x.w, x.weeks]), [[70, 3]]);
+  eq(T.stalls([0, 7, 14, 21].map(d => lift(day(d), [[20, 10]], 'Pull Up (Assisted)')), day(21)), []);
+});
 test('the example merges cleanly', () => {
   const e = example(at(2026, 12, 27, 12)), all = T.merge(e.hevy, e.strava);
   eq(all.filter(s => s.kind === 'strength').length, e.hevy.length); assert(all.every(s => !s.double));
+  eq(T.stalls(all, at(2026, 12, 27, 12)).map(x => x.name), ['Seated Row (Machine)']); // the example shows the warning, for one exercise
 });
 test('versions compare as numbers', () => {
   assert(isNewer('1.10.0', '1.9.3') && !isNewer('1.0.0', '1.0.0') && !isNewer('0.9.9', '1.0.0'));

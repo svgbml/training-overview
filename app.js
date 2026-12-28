@@ -1,9 +1,9 @@
 {
-  const $ = id => document.getElementById(id), T = Train, KINDS = ['strength', 'run', 'other'], KEY = 'training-overview';
+  const $ = id => document.getElementById(id), T = Train, M = Muscles, KINDS = ['strength', 'run', 'other'], KEY = 'training-overview';
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== undefined && k !== '')); return n; };
   const now = () => T.wall(Date.now());
   let store = {}; try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
-  const prefs = { lang: 'nl', period: 26, off: [], ...store.prefs };
+  const prefs = { lang: 'nl', period: 26, off: [], muscles: {}, ...store.prefs };
   let raw = null; // { hevy: [], strava: [] } from files; live data is never stored
   let isLive = false, mcp = null, busy = false, all = [], shown = 25, notes = [], t = TEXT[prefs.lang] || TEXT.nl;
   let ready = false; // stored exports are loaded after the update check, see updater.js
@@ -40,7 +40,7 @@
     $('period').setAttribute('aria-label', t.period);
     toggles($('kinds'), KINDS, k => [el('i', { className: k }), t[k]], k => !prefs.off.includes(k), k => { prefs.off = prefs.off.includes(k) ? prefs.off.filter(x => x !== k) : [...prefs.off, k]; });
     const counted = list.filter(s => !s.double);
-    header(data, counted); calendar(); panel(); strength(counted); running(counted); $('find').placeholder = t.find; $('find').setAttribute('aria-label', t.find); log();
+    header(data, counted); calendar(); panel(); strength(counted); muscles(counted); running(counted); $('find').placeholder = t.find; $('find').setAttribute('aria-label', t.find); log();
   }
   function toggles(box, items, label, on, act) {
     box.replaceChildren(...items.map((x, i) => { const b = el('button', { type: 'button', onclick: () => { act(x); save(); draw(); box.children[i].focus(); } }, ...label(x)); b.setAttribute('aria-pressed', on(x)); return b; }));
@@ -140,12 +140,38 @@
   function strength(list) {
     const ex = T.exercises(list), show = allLifts ? ex : ex.slice(0, 6), more = $('allLifts');
     $('exText').textContent = ex.length ? t.exText : t.exNone;
+    // Judged on everything loaded, so the chosen period doesn't change the outcome.
+    const stuck = ex.length ? T.stalls(all.filter(s => !s.double), to) : [], held = new Map(stuck.map(x => [x.name, x]));
+    $('stalls').replaceChildren(...(stuck.length ? [el('h3', {}, el('i', { textContent: '!', ariaHidden: 'true' }), t.stallTitle(stuck.length)),
+      el('ul', {}, ...stuck.map(x => el('li', {}, el('b', { textContent: x.name + ':' }), ' ' + t.stall(x.weeks, x.after, `${kg(x.w)} kg × ${x.r}`, date(x.t))))), el('p', { className: 'dim small', textContent: t.stallRule })] : []));
     const cards = show.map(({ name, points: p }) => { const d = p[p.length - 1].v - p[0].v, svg = document.createElementNS(NS, 'svg'); svg.setAttribute('role', 'img');
       return el('article', {}, el('h3', { textContent: name }), el('div', { className: 'row between' }, el('span', { className: 'big', textContent: `${kg(p[p.length - 1].v)} kg` }),
-        el('span', { className: 'dim', textContent: p.length > 1 ? `${d > 0 ? '+' : d < 0 ? '−' : ''}${kg(Math.abs(d))} kg` : '' })), svg, el('p', { className: 'dim small', textContent: t.times(p.length) })); });
+        el('span', { className: 'dim', textContent: p.length > 1 ? `${d > 0 ? '+' : d < 0 ? '−' : ''}${kg(Math.abs(d))} kg` : '' })), svg, el('p', { className: 'dim small', textContent: t.times(p.length) }), held.has(name) ? el('p', { className: 'stuck small', textContent: t.stuck(held.get(name).weeks) }) : null); });
     $('lifts').replaceChildren(...cards);
     cards.forEach((c, i) => line(c.querySelector('svg'), show[i].points.map(x => ({ ...x, tip: `${kg(x.v)} kg\n${kg(x.w)} kg × ${x.r}\n${date(x.t)}` })), 'var(--strength)', false, kg, show[i].name, true));
     more.hidden = ex.length <= 6; more.textContent = allLifts ? t.lessLifts : t.allLifts(ex.length);
+  }
+  function muscles(list) {
+    const lifts = list.filter(s => s.kind === 'strength' && s.ex.length), now = T.monday(to), weeks = [];
+    // No weeks before the first workout, or the average would be too low.
+    if (lifts.length) for (let w = T.monday(lifts[lifts.length - 1].start); w <= now; w += 7 * T.DAY) weeks.push(w);
+    const { rows, names } = M.weeklySets(lifts, weeks, T.monday, prefs.muscles), full = weeks.filter(w => w < now).length;
+    $('setsText').textContent = names.length ? t.setsText : t.setsNone; $('sets').hidden = !names.length; if (!names.length) return;
+    const cell = (tag, text, props) => el(tag, { textContent: text, ...props }), box = $('setsBox'), level = n => n >= 10 ? 'l3' : n >= 5 ? 'l2' : n > 0 ? 'l1' : 'l0';
+    $('setsTable').replaceChildren(
+      el('thead', {}, el('tr', {}, cell('th', t.group, { scope: 'col' }), ...weeks.map(w => cell('th', w === now ? t.thisWeek : date(w), { scope: 'col' })), cell('th', t.average, { scope: 'col' }))),
+      el('tbody', {}, ...rows.map(r => { const mean = full ? r.sets.slice(0, full).reduce((a, b) => a + b, 0) / full : null;
+        return el('tr', {}, cell('th', t.groups[r.group], { scope: 'row' }), ...r.sets.map(n => cell('td', kg(n), { className: level(n) })), cell('td', mean === null ? '–' : n0(mean, 1), { className: 'mean' })); })));
+    box.setAttribute('aria-label', t.setsTitle); box.scrollLeft = 1e6;
+    $('setsKey').replaceChildren(...[['l1', t.key[0]], ['l2', t.key[1]], ['l3', t.key[2]]].map(([c, text]) => el('span', { className: 'row' }, el('i', { className: c }), text)));
+    $('whichList').replaceChildren(...names.map(x => {
+      const own = Object.hasOwn(prefs.muscles, x.name), auto = M.groupsOf(x.name), pickOne = el('select', { onchange: () => {
+        if (pickOne.value === 'auto') delete prefs.muscles[x.name]; else prefs.muscles[x.name] = pickOne.value;
+        save(); draw(); [...$('whichList').querySelectorAll('select')].find(s => s.dataset.name === x.name)?.focus(); } },
+        el('option', { value: 'auto', textContent: t.auto(auto.main ? t.groups[auto.main] : t.nowhere) }), ...M.GROUPS.map(g => el('option', { value: g, textContent: t.groups[g] })), el('option', { value: '', textContent: t.nowhere }));
+      pickOne.dataset.name = x.name; pickOne.value = own ? prefs.muscles[x.name] : 'auto';
+      return el('label', { className: x.main ? '' : 'open' }, el('b', { textContent: x.name }), pickOne, el('span', { className: 'dim small', textContent: x.help.length ? t.half(x.help.map(g => t.groups[g].toLowerCase()).join(', ')) : x.main ? '' : t.unplaced }));
+    }));
   }
   function running(list) {
     const runs = list.filter(s => s.kind === 'run' && s.km > 0.2 && s.min).reverse(), sum = f => runs.reduce((a, s) => a + f(s), 0), km = sum(s => s.km);
@@ -205,7 +231,7 @@
 
   $('file').onchange = e => { openFiles([...e.target.files]); e.target.value = ''; };
   $('live').onclick = loadLive;
-  $('clear').onclick = () => { raw = null; store.data = null; notes = []; save(); draw(); };
+  $('clear').onclick = () => { raw = null; store.data = null; prefs.muscles = {}; notes = []; save(); draw(); };
   $('lang').onclick = () => { prefs.lang = prefs.lang === 'nl' ? 'en' : 'nl'; save(); draw(); };
   $('more').onclick = () => { shown += 50; log(); };
   $('find').oninput = () => { shown = 25; log(); };
