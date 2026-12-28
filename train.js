@@ -195,6 +195,32 @@
     return [...by].map(([name, points]) => ({ name, points })).sort((a, b) => b.points.length - a.points.length || a.name.localeCompare(b.name));
   }
 
-  const api = { DAY, wall, parseCSV, parseWhen, fromHevyApi, fromStravaApi, readFile, merge, weeks, exercises, volume, oneRep, monday, setsFromText };
+  /* ---- standing still ---- */
+  // An exercise stalls when its best estimate has stood for three weeks and at least three later sessions.
+  // A break of more than three weeks starts the count again, and an exercise not done for three weeks is left alone.
+  const STALL_DAYS = 21, STALL_SESSIONS = 3, dayOf = t => Math.floor(t / DAY);
+  function stalls(list, now) {
+    const by = new Map();
+    for (const s of [...list].sort((a, b) => a.start - b.start)) {
+      const sets = new Map();
+      for (const e of s.ex) if (!assisted(e.name)) sets.set(e.name, [...(sets.get(e.name) || []), ...e.sets.filter(x => !x.warm && x.w && x.r)]);
+      for (const [name, xs] of sets) {
+        if (!xs.length) continue;
+        let b = by.get(name);
+        if (b && dayOf(s.start) - dayOf(b.last) > STALL_DAYS) b = null;
+        const top = xs.filter(oneRep).sort((x, y) => oneRep(y) - oneRep(x))[0];
+        // Above 12 reps there is no estimate, but more reps with at least the same weight is still progress.
+        const more = b && xs.find(x => x.r > 12 && x.w >= b.w && x.r > b.r);
+        if (!b) { if (top) by.set(name, { v: oneRep(top), w: top.w, r: top.r, t: s.start, last: s.start, after: 0 }); else by.delete(name); }
+        else if (top && oneRep(top) > b.v + 1e-9) Object.assign(b, { v: oneRep(top), w: top.w, r: top.r, t: s.start, last: s.start, after: 0 });
+        else if (more) Object.assign(b, { w: more.w, r: more.r, t: s.start, last: s.start, after: 0 });
+        else Object.assign(b, { last: s.start, after: b.after + 1 });
+      }
+    }
+    return [...by].filter(([, b]) => b.after >= STALL_SESSIONS && dayOf(b.last) - dayOf(b.t) >= STALL_DAYS && dayOf(now) - dayOf(b.last) <= STALL_DAYS)
+      .map(([name, b]) => ({ name, t: b.t, w: b.w, r: b.r, after: b.after, weeks: Math.floor((dayOf(b.last) - dayOf(b.t)) / 7) })).sort((a, b) => b.weeks - a.weeks || a.name.localeCompare(b.name));
+  }
+
+  const api = { DAY, wall, parseCSV, parseWhen, fromHevyApi, fromStravaApi, readFile, merge, weeks, exercises, stalls, volume, oneRep, monday, setsFromText };
   if (typeof module !== 'undefined') module.exports = api; else root.Train = api;
 })(typeof self !== 'undefined' ? self : this);

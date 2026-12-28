@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Trainingsoverzicht</title>
-<meta name="claude:search" content="Training calendar that puts Hevy strength workouts and Strava activities together and counts synced workouts once. Each session is a mark on a dark week-by-day grid with hours per week below it; click one to see its sets. Also shows estimated strength per exercise, running pace and a searchable log, in Dutch or English. Also known as a fitness dashboard or training log.">
+<meta name="claude:search" content="Training calendar that puts Hevy strength workouts and Strava activities together and counts synced workouts once. Each session is a mark on a dark week-by-day grid with hours per week below it; click one to see its sets. Also shows estimated strength per exercise with a warning when one stalls, weekly sets per muscle group, running pace and a searchable log, in Dutch or English. Also known as a fitness dashboard or training log.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -25,9 +25,12 @@
 </header>
 <div id="update" class="band wash" role="status" hidden><div class="row"><p id="updateText"></p><button id="updateInstall" class="go" data-t="updateInstall"></button><button id="updateLater" data-t="updateLater"></button></div></div>
 <main>
-  <section class="band"><h2 data-t="strengthTitle"></h2><p id="exText" class="dim"></p><div id="lifts"></div><button id="allLifts" class="more" hidden></button></section>
-  <section class="band wash"><h2 data-t="paceTitle"></h2><p id="paceText" class="dim"></p><div id="running"><dl id="runFigures"></dl><svg id="paceChart" role="img"></svg></div></section>
-  <section class="band"><div class="row between"><h2 data-t="log"></h2><input id="find" type="search" autocomplete="off"></div><div id="log"></div><button id="more" class="more" data-t="more" hidden></button></section>
+  <section class="band"><h2 data-t="strengthTitle"></h2><p id="exText" class="dim"></p><div id="stalls"></div><div id="lifts"></div><button id="allLifts" class="more" hidden></button></section>
+  <section class="band wash"><h2 data-t="setsTitle"></h2><p id="setsText" class="dim"></p>
+    <div id="sets"><div id="setsBox" tabindex="0" role="region"><table id="setsTable"></table></div><div id="setsKey" class="row small"></div>
+    <details id="which"><summary><b data-t="whichTitle"></b></summary><p class="dim" data-t="whichText"></p><div id="whichList"></div></details></div></section>
+  <section class="band"><h2 data-t="paceTitle"></h2><p id="paceText" class="dim"></p><div id="running"><dl id="runFigures"></dl><svg id="paceChart" role="img"></svg></div></section>
+  <section class="band line"><div class="row between"><h2 data-t="log"></h2><input id="find" type="search" autocomplete="off"></div><div id="log"></div><button id="more" class="more" data-t="more" hidden></button></section>
 </main>
 <footer class="band small"><p data-t="how1"></p><p data-t="how2"></p><p data-t="privacy"></p>
   <div id="updates" hidden><h3 data-t="updateTitle"></h3><p id="updateState" role="status"></p><div class="row"><label class="row check"><input id="updateAuto" type="checkbox"><span data-t="updateAuto"></span></label><button id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div></div></footer>
@@ -36,6 +39,7 @@
 <script src="updater.js"></script>
 <script src="train.js"></script>
 <script src="example.js"></script>
+<script src="muscles.js"></script>
 <script src="text.js"></script>
 <script src="app.js"></script>
 </body>
